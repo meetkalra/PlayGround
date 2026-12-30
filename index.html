@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#101820">
+<title>NEON HARBOR — Open City</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="game"><canvas id="view"></canvas>
+<div class="topbar"><div class="brand"><span class="brand-mark">N</span><div><b>NEON HARBOR</b><small>COASTAL DISTRICT • 04:32 PM</small></div></div><div class="top-stats"><span id="weather">☀ CLEAR</span><span class="separator"></span><span id="cash">$ 2,450</span><span class="separator"></span><span>◉ <b id="wanted">☆☆☆☆☆</b></span></div></div>
+<div class="mission-card" id="missionCard"><div class="eyebrow"><i></i> ACTIVE CONTRACT <span id="missionStep">01 / 03</span></div><strong id="missionTitle">A QUICK FAVOR</strong><p id="missionText">Pick up the package at the waterfront.</p><div class="mission-progress"><span id="progress"></span></div></div>
+<div class="location"><span class="location-icon">⌖</span><div><b id="district">SOUTH QUAY</b><small id="coords">38° 42' N — 09° 08' W</small></div></div>
+<div class="speed-wrap" id="speedWrap"><div class="speed"><strong id="speed">00</strong><small>KM/H</small></div><div class="gear">D</div></div>
+<div class="hint" id="hint"><span class="key">E</span> ENTER VEHICLE</div>
+<div class="toast" id="toast"></div>
+<div class="map-frame"><canvas id="map" width="180" height="180"></canvas><div class="map-label">CITY MAP <span>↗</span></div></div>
+<div class="bottom-left"><div class="health"><span>VITALS</span><div><i id="health"></i></div></div><div class="cash-label">◈ &nbsp;$<span id="wallet">2,450</span></div></div>
+<div class="controls-help"><span>WASD</span> MOVE <span>SHIFT</span> SPRINT <span>SPACE</span> JUMP <span>E</span> INTERACT <span>F</span> VEHICLE</div>
+<div class="touch-controls" id="touchControls"><div class="dpad"><button data-key="w">▲</button><div><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button></div></div><div class="touch-actions"><button data-key="shift">RUN</button><button data-key="space">JUMP</button><button id="touchUse">ENTER</button></div></div>
+<div class="intro" id="intro"><div class="intro-card"><div class="intro-kicker">A LIVING CITY • YOUR RULES</div><h1>NEON<br><em>HARBOR</em></h1><p>Sunlit avenues. Salt in the air. A city that never waits.</p><button id="playBtn">ENTER THE CITY <span>→</span></button><div class="intro-foot">OPEN WORLD ADVENTURE <span>•</span> 01 / 01</div></div><div class="intro-credit">PORT AZURE<br><span>EST. 1987</span></div></div>
+<div class="fade" id="fade"></div>
+</div>
+<script type="module" src="game.js"></script>
+</body></html>
