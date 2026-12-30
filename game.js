@@ -1,0 +1,47 @@
+(()=>{'use strict';
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,DPR=1,started=false,mouse={x:0,y:0,down:false},keys={},touchMove={x:0,y:0},touchAim={x:0,y:0};
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let player={x:-10,y:20,a:-Math.PI/2,hp:100,ammo:12,mag:48,car:false,cool:0};
+const buildings=[],cars=[],peds=[],bullets=[],sparks=[];
+for(let gx=-6;gx<=6;gx++)for(let gz=-6;gz<=6;gz++){if(Math.abs(gx)<=1||Math.abs(gz)<=1||Math.abs(gx%3)<=.1||Math.random()<.18)continue;let w=rand(7,10),d=rand(7,10),h=rand(7,22);buildings.push({x:gx*20+rand(-2,2),z:gz*20+rand(-2,2),w,d,h,c:Math.random()<.5?'#10212a':'#17202a',lite:Math.random()<.7?['#34d8c5','#f0a51e','#d94d9f'][Math.floor(Math.random()*3)]:'#3a6570'})}
+for(let i=0;i<18;i++)cars.push({x:rand(-100,100),z:rand(-100,100),a:rand(0,6),c:['#d04b45','#d9b83d','#285e72','#20262b','#b5b6b1'][i%5],enemy:false});
+for(let i=0;i<15;i++)peds.push({x:rand(-95,95),z:rand(-95,95),a:rand(0,6),phase:rand(0,6)});
+let mission=0,cash=1250,missionTime=0;const markers=[{x:-32,z:-75,label:'Reach the dock'},{x:78,z:18,label:'Meet the courier'},{x:-78,z:-70,label:'Lose the tail'}];
+let cam={x:player.x,y:12,z:player.y+18,a:0};
+const camera=()=>{let tx=player.x-Math.sin(player.a)*20,ty=player.y-Math.cos(player.a)*20,goal={x:tx,y:12,z:ty};cam.x+=(goal.x-cam.x)*.08;cam.z+=(goal.z-cam.z)*.08;};
+// simple perspective 3D projection
+function project(x,y,z){let dx=x-cam.x,dz=z-cam.z,dy=y-cam.y;let ca=Math.cos(-cam.a),sa=Math.sin(-cam.a);let rx=dx*ca-dz*sa,rzz=dx*sa+dz*ca;if(rzz<1)return null;let f=Math.min(W,H)*.78;return{x:W/2+rx/rzz*f,y:H*.58-dy/rzz*f,s:1/rzz*120}} 
+function roadLine(){ctx.strokeStyle='rgba(246,189,54,.38)';ctx.lineWidth=2;for(let i=-120;i<120;i+=12){let p1=project(i,.03,-110),p2=project(i,.03,110);if(p1&&p2){ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.stroke()}}for(let i=-120;i<120;i+=12){let p1=project(-110,.03,i),p2=project(110,.03,i);if(p1&&p2){ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.stroke()}}}
+function poly(points,fill,stroke){points=points.filter(Boolean);if(points.length<3)return;ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);for(let i=1;i<points.length;i++)ctx.lineTo(points[i].x,points[i].y);ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
+function drawBuilding(b){let x=b.x,z=b.z,w=b.w/2,d=b.d/2,h=b.h;let bl=project(x-w,h,z-d),br=project(x+w,h,z-d),tr=project(x+w,h,z+d),tl=project(x-w,h,z+d),blb=project(x-w,0,z-d),brb=project(x+w,0,z-d),trb=project(x+w,0,z+d),tlb=project(x-w,0,z+d);poly([bl,br,brb,blb],b.c);poly([br,tr,trb,brb],'#0c171d');poly([tl,tr,trb,tlb],'#172630');poly([bl,tl,tlb,blb],'#1b2830');for(let yy=3;yy<h-1;yy+=3.2)for(let xx=-w+1;xx<w-1;xx+=2.2){let p=project(x+xx,yy,z-d-.05);if(p&&p.s>0.05){ctx.fillStyle=((Math.floor(xx*10+yy*7)%3)==0)?'#f3c97c':b.lite;ctx.globalAlpha=.7;ctx.fillRect(p.x-p.s*.16,p.y-p.s*.12,p.s*.28,p.s*.16)}}ctx.globalAlpha=1}
+function drawCar(c,enemy=false){let ca=Math.cos(c.a),sa=Math.sin(c.a);let p=project(c.x,1,c.z);if(!p)return;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(-c.a);let sc=clamp(p.s*.18,.4,22);ctx.fillStyle='#050709';ctx.fillRect(-sc*1.5,-sc*.8,sc*3,sc*1.6);ctx.fillStyle=c.c;ctx.beginPath();ctx.roundRect(-sc*1.25,-sc*.65,sc*2.5,sc*1.3,sc*.18);ctx.fill();ctx.fillStyle='#10202a';ctx.fillRect(-sc*.6,-sc*.53,sc*.72,sc*1.06);ctx.fillStyle='#c8fff5';ctx.fillRect(sc*.95,-sc*.48,sc*.18,sc*.22);ctx.fillRect(sc*.95,sc*.26,sc*.18,sc*.22);ctx.restore()}
+function drawPed(p){let q=project(p.x,0,p.z);if(!q)return;ctx.save();ctx.translate(q.x,q.y);let s=clamp(q.s*.055,.8,7);ctx.fillStyle='#a77b5d';ctx.fillRect(-s*.45,-s*2.8,s*.9,s*.9);ctx.fillStyle='#26343a';ctx.fillRect(-s*.65,-s*2,s*1.3,s*1.8);ctx.fillStyle='#111';ctx.fillRect(-s*.5,-s*.25,s*.35,s*1.2);ctx.fillRect(s*.15,-s*.25,s*.35,s*1.2);ctx.restore()}
+function update(dt){if(!started)return;let fw=keys.KeyW||touchMove.y<-.2?-1:0,bw=keys.KeyS||touchMove.y>.2?1:0,lf=keys.KeyA||touchMove.x<-.2?-1:0,rt=keys.KeyD||touchMove.x>.2?1:0;let speed=(keys.ShiftLeft||keys.ShiftRight?7.2:4.5)*dt;if(fw||bw||lf||rt){let mx=(rt-lf)*Math.cos(player.a)+(fw||-bw)*Math.sin(player.a);let mz=(rt-lf)*Math.sin(player.a)-(fw||-bw)*Math.cos(player.a);let n=Math.hypot(mx,mz)||1;player.x+=mx/n*speed;player.y+=mz/n*speed}player.a+=(touchAim.x*.018)*dt*15;if(mouse.down&&player.cool<=0){shoot();player.cool=.18}player.cool-=dt;
+if(player.x<-115||player.x>115||player.y<-115||player.y>115){player.x=clamp(player.x,-115,115);player.y=clamp(player.y,-115,115)}
+let m=markers[mission];if(m){let d=Math.hypot(player.x-m.x,player.y-m.z);if(d<6){mission++;missionTime=0;if(mission>=markers.length){mission=3;cash+=2500;document.getElementById('missionSub').textContent='Contract complete · +$2,500';document.getElementById('cash').textContent=cash.toLocaleString()}else{document.querySelector('.mission-title').textContent=['The Dockside Drop','The Courier','Clean the Tail'][mission];document.getElementById('missionSub').textContent=markers[mission].label+' · '+mission+' / 3';cash+=350;document.getElementById('cash').textContent=cash.toLocaleString()}}}
+for(let b of bullets){b.x+=b.vx*dt;b.z+=b.vz*dt;b.life-=dt}bullets.filter(b=>b.life>0);for(let s of sparks)s.life-=dt;
+for(let c of cars)c.a+=Math.sin(performance.now()*0.0002+c.x)*0.0005;peds.forEach(p=>{p.x+=Math.sin(p.phase+performance.now*.0002)*dt*.18;p.z+=Math.cos(p.phase+performance.now*.00017)*dt*.18});camera();}
+function shoot(){if(player.ammo<=0)return;player.ammo--;document.getElementById('ammo').textContent=player.ammo;if(player.ammo===0)setTimeout(()=>{player.ammo=12;document.getElementById('ammo').textContent=12},900);let spread=rand(-.025,.025);bullets.push({x:player.x,z:player.y,vx:Math.sin(player.a+spread)*42,vz:Math.cos(player.a+spread)*42,life:.7})}
+function draw(){ctx.clearRect(0,0,W,H);let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#07151d');sky.addColorStop(.55,'#14262b');sky.addColorStop(.62,'#1d2526');sky.addColorStop(1,'#080d10');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+// horizon glow
+ctx.fillStyle='rgba(245,92,111,.09)';ctx.beginPath();ctx.arc(W*.72,H*.48,H*.22,0,7);ctx.fill();
+// ground
+a={};let ground=[project(-120,0,-120),project(120,0,-120),project(120,0,120),project(-120,0,120)];poly(ground,'#11171a');roadLine();
+let objs=[...buildings.map(o=>({...o,type:'b'})),...cars.map(o=>({...o,type:'c'})),...peds.map(o=>({...o,type:'p'}))].sort((a,b)=>Math.hypot(b.x-cam.x,b.z-cam.z)-Math.hypot(a.x-cam.x,a.z-cam.z));for(let o of objs){if(o.type==='b')drawBuilding(o);else if(o.type==='c')drawCar(o);else drawPed(o)}
+// player silhouette
+let pp=project(player.x,0,player.y);if(pp){ctx.save();ctx.translate(pp.x,pp.y);ctx.fillStyle='#07090a';ctx.fillRect(-7*clamp(pp.s*.04,.5,6),-34*clamp(pp.s*.04,.5,6),14*clamp(pp.s*.04,.5,6),34*clamp(pp.s*.04,.5,6));ctx.restore()}
+// bullets / sparks
+for(let b of bullets){let p=project(b.x,.8,b.z);if(p){ctx.fillStyle='#ffd66b';ctx.shadowColor='#ffae36';ctx.shadowBlur=12;ctx.fillRect(p.x-2,p.y-2,4,4);ctx.shadowBlur=0}}
+// waypoint
+if(mission<markers.length){let m=markers[mission],q=project(m.x,1.5,m.z);if(q){ctx.save();ctx.translate(q.x,q.y);ctx.strokeStyle='#ffb20d';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,18+Math.sin(performance.now*.004)*3,0,7);ctx.stroke();ctx.fillStyle='rgba(255,178,13,.12)';ctx.beginPath();ctx.arc(0,0,28,0,7);ctx.fill();ctx.restore()}}
+// rain streaks
+ctx.strokeStyle='rgba(180,220,225,.12)';ctx.lineWidth=1;for(let i=0;i<70;i++){let x=(i*71+performance.now*.08)%W,y=(i*137+performance.now*.28)%H;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-4,y+12);ctx.stroke()}
+}
+function loop(t){let dt=Math.min(.033,(t-(loop.last||t))/1000);loop.last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyR'){player.ammo=12;document.getElementById('ammo').textContent=12}});addEventListener('keyup',e=>keys[e.code]=false);addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;if(started){player.a=(mouse.x-W/2)/W*.9-Math.PI/2}});addEventListener('mousedown',()=>mouse.down=true);addEventListener('mouseup',()=>mouse.down=false);
+function setupStick(el,move){let active=false;el.addEventListener('pointerdown',e=>{active=true;el.setPointerCapture(e.pointerId)});el.addEventListener('pointermove',e=>{if(!active)return;let r=el.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2);let len=Math.hypot(x,y)||1,xv=x/len*Math.min(len/55,1),yv=y/len*Math.min(len/55,1);move(xv,yv);el.querySelector('.knob').style.transform=`translate(${xv*30}px,${yv*30}px)`});el.addEventListener('pointerup',()=>{active=false;move(0,0);el.querySelector('.knob').style.transform=''})}
+setupStick(document.getElementById('stickL'),(x,y)=>touchMove={x,y});setupStick(document.getElementById('stickR'),(x,y)=>touchAim={x,y});
+document.getElementById('play').addEventListener('click',()=>{started=true;document.getElementById('start').style.opacity='0';setTimeout(()=>document.getElementById('start').style.display='none',350)});
+})();
